@@ -1,0 +1,119 @@
+const byte leds[] = {3, 4, 5, 6, 7, 8};
+const byte LED_COUNT = 6;
+
+const byte BUTTON = 2;
+
+byte effect = 0;
+
+bool lastButton = HIGH;
+bool stableButton = HIGH;
+
+unsigned long debounceTime = 0;
+unsigned long lastEffectTime = 0;
+
+int position = 0;
+bool filling = true;
+
+void allOff() {
+    for (byte i = 0; i < LED_COUNT; i++) {
+        digitalWrite(leds[i], LOW);
+    }
+}
+
+void runningLight() {
+    allOff();
+
+    digitalWrite(leds[position], HIGH);
+
+    position++;
+
+    if (position >= LED_COUNT) {
+        position = 0;
+    }
+}
+
+void oppositeLight() {
+    allOff();
+
+    digitalWrite(leds[position], HIGH);
+    digitalWrite(leds[LED_COUNT - 1 - position], HIGH);
+
+    position++;
+
+    if (position >= LED_COUNT / 2) {
+        position = 0;
+    }
+}
+
+void fillingLight() {
+    allOff();
+
+    for (int i = 0; i <= position; i++) {
+        digitalWrite(leds[i], HIGH);
+    }
+
+    if (filling) {
+        position++;
+
+        if (position >= LED_COUNT) {
+            filling = false;
+            position = LED_COUNT - 1;
+        }
+    } else {
+        position--;
+
+        if (position < 0) {
+            filling = true;
+            position = 0;
+        }
+    }
+}
+
+void setup() {
+    for (byte i = 0; i < LED_COUNT; i++) {
+        pinMode(leds[i], OUTPUT);
+    }
+
+    pinMode(BUTTON, INPUT_PULLUP);
+}
+
+void loop() {
+    bool reading = digitalRead(BUTTON);
+
+    if (reading != lastButton) {
+        debounceTime = millis();
+    }
+
+    if (millis() - debounceTime > 50) {
+        if (reading != stableButton) {
+            stableButton = reading;
+
+            if (stableButton == LOW) {
+                effect = (effect + 1) % 3;
+                position = 0;
+                filling = true;
+                allOff();
+            }
+        }
+    }
+
+    lastButton = reading;
+
+    if (millis() - lastEffectTime >= 150) {
+        lastEffectTime = millis();
+
+        switch (effect) {
+            case 0:
+                runningLight();
+                break;
+
+            case 1:
+                oppositeLight();
+                break;
+
+            case 2:
+                fillingLight();
+                break;
+        }
+    }
+}

@@ -1,0 +1,63 @@
+const int SENSOR = 2;
+const int GREEN = 8;
+const int RED = 9;
+
+bool lastState = HIGH;
+bool stableState = HIGH;
+
+unsigned long stableStart = 0;
+unsigned long windowStart = 0;
+unsigned long redStart = 0;
+
+int switches = 0;
+
+bool vibration = false;
+
+void setup() {
+    pinMode(SENSOR, INPUT_PULLUP);
+    pinMode(GREEN, OUTPUT);
+    pinMode(RED, OUTPUT);
+
+    Serial.begin(9600);
+}
+
+void loop() {
+    unsigned long now = millis();
+
+    bool state = digitalRead(SENSOR);
+
+    if (state != lastState) {
+        switches++;
+        lastState = state;
+    }
+
+    if (now - windowStart >= 1000) {
+        if (switches > 5) {
+            vibration = true;
+            redStart = now;
+
+            digitalWrite(RED, HIGH);
+
+            Serial.print("Vibration: ");
+            Serial.println(switches);
+        }
+
+        switches = 0;
+        windowStart = now;
+    }
+
+    if (state != stableState) {
+        stableState = state;
+        stableStart = now;
+    }
+
+    if (now - stableStart >= 300) {
+        digitalWrite(GREEN,
+            stableState == LOW ? HIGH : LOW);
+    }
+
+    if (vibration && now - redStart >= 2000) {
+        vibration = false;
+        digitalWrite(RED, LOW);
+    }
+}

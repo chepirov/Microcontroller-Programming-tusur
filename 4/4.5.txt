@@ -1,0 +1,26 @@
+#include <Servo.h>
+
+const uint8_t pwmPins[] = {3, 5, 6, 9, 10, 11};
+Servo myservo;
+uint32_t lastToneTime = 0;
+
+void setup() {
+  for (uint8_t i = 0; i < 6; i++) {
+    pinMode(pwmPins[i], OUTPUT);
+  }
+  // myservo.attach(7); 
+}
+
+void loop() {
+  // Плавное дыхание на всех 6 ШИМ-пинах
+  uint8_t brightness = (millis() / 8) % 256;
+  for (uint8_t i = 0; i < 6; i++) {
+    analogWrite(pwmPins[i], brightness);
+  }
+  //
+  if (millis() - lastToneTime >= 1000) {
+    lastToneTime = millis();
+    tone(8, 440, 100);
+  }
+  //
+}

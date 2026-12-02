@@ -1,0 +1,66 @@
+const int CAR_R = 8;
+const int CAR_Y = 9;
+const int CAR_G = 10;
+
+const int PED_R = 11;
+const int PED_G = 12;
+
+const int BUTTON = 2;
+
+void setup() {
+    pinMode(CAR_R, OUTPUT);
+    pinMode(CAR_Y, OUTPUT);
+    pinMode(CAR_G, OUTPUT);
+
+    pinMode(PED_R, OUTPUT);
+    pinMode(PED_G, OUTPUT);
+
+    pinMode(BUTTON, INPUT_PULLUP);
+
+    digitalWrite(CAR_G, HIGH);
+    digitalWrite(PED_R, HIGH);
+}
+
+void loop() {
+    if (digitalRead(BUTTON) == LOW) {
+        delay(50);
+
+        if (digitalRead(BUTTON) == LOW) {
+            for (int i = 0; i < 3; i++) {
+                digitalWrite(CAR_G, LOW);
+                delay(300);
+
+                digitalWrite(CAR_G, HIGH);
+                delay(300);
+            }
+
+            digitalWrite(CAR_G, LOW);
+            digitalWrite(CAR_Y, HIGH);
+            delay(1000);
+            digitalWrite(CAR_Y, LOW);
+            digitalWrite(CAR_R, HIGH);
+            digitalWrite(PED_R, LOW);
+            digitalWrite(PED_G, HIGH);
+
+            delay(5000);
+
+            for (int i = 0; i < 3; i++) {
+                digitalWrite(PED_G, LOW);
+                delay(300);
+
+                digitalWrite(PED_G, HIGH);
+                delay(300);
+            }
+
+            digitalWrite(PED_G, LOW);
+            digitalWrite(PED_R, HIGH);
+
+            digitalWrite(CAR_R, LOW);
+            digitalWrite(CAR_G, HIGH);
+
+            while (digitalRead(BUTTON) == LOW) {
+                delay(10);
+            }
+        }
+    }
+}

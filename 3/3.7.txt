@@ -1,0 +1,42 @@
+const unsigned long ITERATIONS = 100000;
+
+void setup() {
+    Serial.begin(115200);
+
+    pinMode(13, OUTPUT);
+
+    unsigned long start = micros();
+
+    for (unsigned long i = 0; i < ITERATIONS; i++) {
+        digitalWrite(13, HIGH);
+        digitalWrite(13, LOW);
+    }
+
+    unsigned long digitalTime = micros() - start;
+
+    start = micros();
+
+    for (unsigned long i = 0; i < ITERATIONS; i++) {
+        PORTB |= (1 << PB5);
+        PORTB &= ~(1 << PB5);
+    }
+
+    unsigned long registerTime = micros() - start;
+
+    Serial.print("digitalWrite: ");
+    Serial.println(digitalTime);
+
+    Serial.print("PORTB: ");
+    Serial.println(registerTime);
+
+    Serial.print("Ratio: ");
+
+    if (registerTime > 0) {
+        Serial.println(
+            (float)digitalTime / registerTime
+        );
+    }
+}
+
+void loop() {
+}

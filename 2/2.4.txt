@@ -1,0 +1,19 @@
+void setup() {
+    Serial.begin(9600);
+}
+
+void loop() {
+    Serial.print("t=");
+    Serial.print(millis());
+
+    Serial.println(" ms phase=GREEN");
+
+    delay(5000);
+
+    Serial.print("t=");
+    Serial.print(millis());
+
+    Serial.println(" ms phase=YELLOW");
+
+    delay(2000);
+}

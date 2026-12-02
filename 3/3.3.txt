@@ -1,0 +1,80 @@
+const int BUTTON = 2;
+const int LED1 = 8;
+const int LED2 = 9;
+
+bool led1State = false;
+bool buttonPressed = false;
+bool longPressHandled = false;
+
+unsigned long pressStart = 0;
+unsigned long led2Start = 0;
+
+bool led2Active = false;
+
+const unsigned long LONG_PRESS = 1000;
+const unsigned long LED2_TIME = 3000;
+
+void setup() {
+    pinMode(BUTTON, INPUT_PULLUP);
+
+    pinMode(LED1, OUTPUT);
+    pinMode(LED2, OUTPUT);
+}
+
+void loop() {
+    static bool lastReading = HIGH;
+    static bool stableReading = HIGH;
+    static unsigned long debounceTime = 0;
+
+    bool reading = digitalRead(BUTTON);
+
+    if (reading != lastReading) {
+        debounceTime = millis();
+    }
+
+    if (millis() - debounceTime >= 50) {
+        if (reading != stableReading) {
+            stableReading = reading;
+
+            if (stableReading == LOW) {
+                buttonPressed = true;
+                pressStart = millis();
+                longPressHandled = false;
+            }
+
+            if (stableReading == HIGH && buttonPressed) {
+                unsigned long duration =
+                    millis() - pressStart;
+
+                if (!longPressHandled &&
+                    duration < 500) {
+
+                    led1State = !led1State;
+                    digitalWrite(LED1, led1State);
+                }
+
+                buttonPressed = false;
+            }
+        }
+    }
+
+    if (buttonPressed &&
+        !longPressHandled &&
+        millis() - pressStart >= LONG_PRESS) {
+
+        longPressHandled = true;
+        led2Active = true;
+        led2Start = millis();
+
+        digitalWrite(LED2, HIGH);
+    }
+
+    if (led2Active &&
+        millis() - led2Start >= LED2_TIME) {
+
+        led2Active = false;
+        digitalWrite(LED2, LOW);
+    }
+
+    lastReading = reading;
+}

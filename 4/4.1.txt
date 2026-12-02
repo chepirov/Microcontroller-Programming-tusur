@@ -1,0 +1,43 @@
+const uint8_t LED_PIN = 9;
+const uint8_t BTN_PIN = 2;
+const float GAMMA = 2.2;
+const uint16_t HALF_CYCLE_MS = 1000;
+
+bool useGamma = false;
+bool lastBtnState = HIGH;
+uint32_t lastDebounceTime = 0;
+
+void setup() {
+  pinMode(LED_PIN, OUTPUT);
+  pinMode(BTN_PIN, INPUT_PULLUP);
+}
+
+void loop() {
+  bool reading = digitalRead(BTN_PIN);
+  if (reading != lastBtnState) {
+    lastDebounceTime = millis();
+  }
+  if ((millis() - lastDebounceTime) > 50) {
+    static bool btnState = HIGH;
+    if (reading != btnState) {
+      btnState = reading;
+      if (btnState == LOW) {
+        useGamma = !useGamma;
+      }
+    }
+  }
+  lastBtnState = reading;
+  uint32_t phase = millis() % (HALF_CYCLE_MS * 2);
+  float linearVal = (phase < HALF_CYCLE_MS) 
+                    ? (float)phase / HALF_CYCLE_MS 
+                    : 1.0 - (float)(phase - HALF_CYCLE_MS) / HALF_CYCLE_MS;
+
+  uint8_t pwm = 0;
+  if (useGamma) {
+    pwm = round(pow(linearVal, GAMMA) * 255.0);
+  } else {
+    pwm = round(linearVal * 255.0);
+  }
+
+  analogWrite(LED_PIN, pwm);
+}

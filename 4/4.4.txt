@@ -1,0 +1,41 @@
+const uint8_t POT_PIN = A0;
+const uint8_t PIN_R = 9;
+const uint8_t PIN_G = 10;
+const uint8_t PIN_B = 11;
+const uint16_t THRESHOLD_LOW  = 341; 
+const uint16_t THRESHOLD_HIGH = 682; 
+const uint16_t ALARM_LEVEL    = 920;
+
+void setup() {
+  pinMode(PIN_R, OUTPUT);
+  pinMode(PIN_G, OUTPUT);
+  pinMode(PIN_B, OUTPUT);
+}
+
+void loop() {
+  uint16_t val = analogRead(POT_PIN);
+  uint8_t r = 0, g = 0, b = 0;
+
+  if (val >= ALARM_LEVEL) {
+    if ((millis() % 500) < 250) {
+      r = 255;
+    } else {
+      r = 0;
+    }
+  } 
+  else if (val <= THRESHOLD_LOW) {
+    g = map(val, 0, THRESHOLD_LOW, 20, 255);
+  } 
+  else if (val <= THRESHOLD_HIGH) {
+    r = map(val, THRESHOLD_LOW, THRESHOLD_HIGH, 0, 255);
+    g = 255;
+  } 
+  else {
+    r = 255;
+    g = map(val, THRESHOLD_HIGH, ALARM_LEVEL, 255, 0);
+  }
+
+  analogWrite(PIN_R, r);
+  analogWrite(PIN_G, g);
+  analogWrite(PIN_B, b);
+}
