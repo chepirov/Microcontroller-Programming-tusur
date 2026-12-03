@@ -1,0 +1,26 @@
+#include <Arduino.h>
+
+const byte LM35_PIN = A0;
+const float VREF = 5.0; 
+
+void setup() {
+  Serial.begin(9600);
+  // analogReference(INTERNAL);
+}
+
+void loop() {
+  long sum = 0;
+  for (byte i = 0; i < 16; i++) {
+    sum += analogRead(LM35_PIN);
+  }
+
+  float adc = sum / 16.0;
+  float voltage = adc * VREF / 1023.0;
+  float temperature = voltage * 100.0;
+
+  Serial.print("Temperature: ");
+  Serial.print(temperature, 1);
+  Serial.println(" C");
+
+  delay(500);
+}

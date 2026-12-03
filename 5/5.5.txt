@@ -1,0 +1,58 @@
+#include <Arduino.h>
+
+const byte X_PIN = A0, Y_PIN = A1, SW_PIN = 2;
+const byte X_LED = 5, Y_LED = 6;
+int centerX, centerY;
+const int DEAD_ZONE = 45;
+
+int normalizeAxis(int value, int center) {
+  int delta = value - center;
+  if (abs(delta) < DEAD_ZONE) return 0;
+  int result = delta > 0
+    ? map(delta, DEAD_ZONE, 1023 - center, 0, 100)
+    : map(delta, -DEAD_ZONE, -center, 0, -100);
+  return constrain(result, -100, 100);
+}
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(SW_PIN, INPUT_PULLUP);
+  pinMode(X_LED, OUTPUT);
+  pinMode(Y_LED, OUTPUT);
+
+  long sx = 0, sy = 0;
+  for (byte i = 0; i < 20; i++) {
+    sx += analogRead(X_PIN);
+    sy += analogRead(Y_PIN);
+    delay(10);
+  }
+  centerX = sx / 20;
+  centerY = sy / 20;
+}
+
+void loop() {
+  int x = normalizeAxis(analogRead(X_PIN), centerX);
+  int y = normalizeAxis(analogRead(Y_PIN), centerY);
+
+  analogWrite(X_LED, map(abs(x), 0, 100, 0, 255));
+  analogWrite(Y_LED, map(abs(y), 0, 100, 0, 255));
+
+  const char *direction = "CENTER";
+  if (y > 30 && x > 30) direction = "UP-RIGHT";
+  else if (y > 30 && x < -30) direction = "UP-LEFT";
+  else if (y < -30 && x > 30) direction = "DOWN-RIGHT";
+  else if (y < -30 && x < -30) direction = "DOWN-LEFT";
+  else if (y > 30) direction = "UP";
+  else if (y < -30) direction = "DOWN";
+  else if (x > 30) direction = "RIGHT";
+  else if (x < -30) direction = "LEFT";
+
+  Serial.print("X=");
+  Serial.print(x);
+  Serial.print(" Y=");
+  Serial.print(y);
+  Serial.print(" Direction=");
+  Serial.println(direction);
+
+  delay(50);
+}

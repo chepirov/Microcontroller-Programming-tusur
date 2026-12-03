@@ -1,0 +1,71 @@
+#include <Arduino.h>
+#include <DHT.h>
+
+#define DHT_PIN 2
+#define DHT_TYPE DHT11
+
+const byte R_PIN = 9;
+const byte G_PIN = 10;
+const byte B_PIN = 11;
+
+DHT dht(DHT_PIN, DHT_TYPE);
+
+unsigned long lastRead = 0;
+unsigned long lastStats = 0;
+unsigned int good = 0, bad = 0;
+
+float lastTemp = 0;
+float lastHum = 0;
+
+void setRGB(byte r, byte g, byte b) {
+  analogWrite(R_PIN, r);
+  analogWrite(G_PIN, g);
+  analogWrite(B_PIN, b);
+}
+
+void setup() {
+  Serial.begin(9600);
+  dht.begin();
+  pinMode(R_PIN, OUTPUT);
+  pinMode(G_PIN, OUTPUT);
+  pinMode(B_PIN, OUTPUT);
+}
+
+void loop() {
+  unsigned long now = millis();
+
+  if (now - lastRead >= 2000) {
+    lastRead = now;
+
+    float h = dht.readHumidity();
+    float t = dht.readTemperature();
+
+    if (isnan(h) || isnan(t)) {
+      bad++;
+      Serial.println("DHT read error; keeping last valid values");
+    } else {
+      good++;
+      lastTemp = t;
+      lastHum = h;
+      Serial.print("T=");
+      Serial.print(t);
+      Serial.print(" C H=");
+      Serial.println(h);
+    }
+
+    bool tempOk = lastTemp >= 20 && lastTemp <= 25;
+    bool humOk = lastHum >= 40 && lastHum <= 60;
+
+    if (tempOk && humOk) setRGB(0, 255, 0);
+    else if (tempOk || humOk) setRGB(255, 180, 0);
+    else setRGB(255, 0, 0);
+  }
+
+  if (now - lastStats >= 40000) {
+    lastStats = now;
+    Serial.print("OK=");
+    Serial.print(good);
+    Serial.print(" ERR=");
+    Serial.println(bad);
+  }
+}

@@ -1,0 +1,32 @@
+#include <Arduino.h>
+
+const byte PULSE_PIN = A0;
+const int THRESHOLD = 550;
+const unsigned long REFRACTORY_MS = 300;
+
+bool above = false;
+unsigned long lastBeat = 0;
+
+void setup() {
+  Serial.begin(115200);
+}
+
+void loop() {
+  int raw = analogRead(PULSE_PIN);
+  unsigned long now = millis();
+
+  bool current = raw > THRESHOLD;
+
+  if (current && !above && now - lastBeat > REFRACTORY_MS) {
+    if (lastBeat != 0) {
+      unsigned long interval = now - lastBeat;
+      int bpm = 60000UL / interval;
+      Serial.print("BPM=");
+      Serial.println(bpm);
+    }
+    lastBeat = now;
+  }
+
+  above = current;
+  Serial.println(raw);
+}

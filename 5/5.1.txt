@@ -1,0 +1,81 @@
+#include <Arduino.h>
+
+const byte SENSOR = A0;
+const byte FILTER_MODE = 2; 
+
+int samples[16];
+int medianSamples[5];
+byte index16 = 0, index5 = 0;
+float ema = 0;
+bool first = true;
+
+int median5(int *a) {
+  int b[5];
+  for (byte i = 0; i < 5; i++) b[i] = a[i];
+
+  for (byte i = 0; i < 5; i++) {
+    for (byte j = i + 1; j < 5; j++) {
+      if (b[j] < b[i]) {
+        int t = b[i]; b[i] = b[j]; b[j] = t;
+      }
+    }
+  }
+  return b[2];
+}
+
+void setup() {
+  Serial.begin(115200);
+
+  long sum = 0;
+  int mn = 1023, mx = 0;
+
+  for (int i = 0; i < 200; i++) {
+    int v = analogRead(SENSOR);
+    sum += v;
+    if (v < mn) mn = v;
+    if (v > mx) mx = v;
+    delay(5);
+  }
+
+  Serial.print("min=");
+  Serial.print(mn);
+  Serial.print(" max=");
+  Serial.print(mx);
+  Serial.print(" range=");
+  Serial.println(mx - mn);
+}
+
+void loop() {
+  int raw = analogRead(SENSOR);
+
+  samples[index16] = raw;
+  index16 = (index16 + 1) % 16;
+
+  medianSamples[index5] = raw;
+  index5 = (index5 + 1) % 5;
+
+  if (first) {
+    ema = raw;
+    first = false;
+  } else {
+    ema = 0.1f * raw + 0.9f * ema;
+  }
+
+  int filtered = raw;
+
+  if (FILTER_MODE == 0) {
+    long sum = 0;
+    for (byte i = 0; i < 16; i++) sum += samples[i];
+    filtered = sum / 16;
+  } else if (FILTER_MODE == 1) {
+    filtered = (int)ema;
+  } else {
+    filtered = median5(medianSamples);
+  }
+
+  Serial.print(raw);
+  Serial.print(' ');
+  Serial.println(filtered);
+
+  delay(10);
+}
