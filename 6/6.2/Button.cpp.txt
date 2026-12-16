@@ -1,0 +1,20 @@
+#include <Arduino.h>
+#include "Button.h"
+#include "config.h"
+
+static bool previous = HIGH;
+static unsigned long changedAt = 0;
+
+void buttonBegin() {
+  pinMode(BUTTON_PIN, INPUT_PULLUP);
+}
+
+bool buttonPressed() {
+  bool current = digitalRead(BUTTON_PIN);
+  if (current != previous && millis() - changedAt >= 30) {
+    changedAt = millis();
+    previous = current;
+    return current == LOW;
+  }
+  return false;
+}

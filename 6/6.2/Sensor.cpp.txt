@@ -1,0 +1,7 @@
+#include <Arduino.h>
+#include "Sensor.h"
+#include "config.h"
+
+int sensorRead() {
+  return analogRead(SENSOR_PIN);
+}

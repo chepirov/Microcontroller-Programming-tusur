@@ -1,0 +1,18 @@
+#include <Arduino.h>
+#include "Blink.h"
+#include "config.h"
+
+static unsigned long lastTime = 0;
+static bool state = false;
+
+void blinkBegin() {
+  pinMode(LED_PIN, OUTPUT);
+}
+
+void blinkUpdate() {
+  if (millis() - lastTime >= 500) {
+    lastTime = millis();
+    state = !state;
+    digitalWrite(LED_PIN, state);
+  }
+}

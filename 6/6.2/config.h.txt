@@ -1,0 +1,6 @@
+#pragma once
+#include <Arduino.h>
+
+constexpr uint8_t LED_PIN = 5;
+constexpr uint8_t BUTTON_PIN = 2;
+constexpr uint8_t SENSOR_PIN = A0;

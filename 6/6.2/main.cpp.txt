@@ -1,0 +1,20 @@
+#include <Arduino.h>
+#include "Blink.h"
+#include "Button.h"
+#include "Sensor.h"
+
+void setup() {
+  Serial.begin(115200);
+  blinkBegin();
+  buttonBegin();
+}
+
+void loop() {
+  blinkUpdate();
+  if (buttonPressed()) Serial.println("Pressed");
+  static unsigned long t = 0;
+  if (millis() - t >= 1000) {
+    t = millis();
+    Serial.println(sensorRead());
+  }
+}
