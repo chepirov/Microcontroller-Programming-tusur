@@ -1,0 +1,46 @@
+#include <Arduino.h>
+
+const byte BUZZER = 9;
+const byte POT = A0;
+
+unsigned int previousOCR = 0xFFFF;
+unsigned int currentFrequency = 0;
+
+void setFrequency(unsigned int frequency) {
+  unsigned int ocr =
+    (16000000UL / (2UL * frequency)) - 1;
+
+  if (ocr == previousOCR) return;
+  previousOCR = ocr;
+
+  noInterrupts();
+
+  TCCR1A = _BV(COM1A0);
+  TCCR1B = _BV(WGM12) | _BV(CS10);
+  OCR1A = ocr;
+  TCNT1 = 0;
+
+  interrupts();
+}
+
+void setup() {
+  pinMode(BUZZER, OUTPUT);
+  Serial.begin(115200);
+}
+
+void loop() {
+  static unsigned long lastPrint = 0;
+
+  int adc = analogRead(POT);
+  currentFrequency = map(adc, 0, 1023, 100, 5000);
+
+  setFrequency(currentFrequency);
+
+  if (millis() - lastPrint >= 200) {
+    lastPrint = millis();
+
+    Serial.print("Frequency: ");
+    Serial.print(currentFrequency);
+    Serial.println(" Hz");
+  }
+}

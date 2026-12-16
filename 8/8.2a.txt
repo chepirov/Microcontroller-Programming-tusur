@@ -1,0 +1,25 @@
+#include <Arduino.h>
+
+const uint8_t BTN_PIN = 2;
+const uint8_t LED_PIN = 13;
+uint16_t pressCount = 0;
+bool lastBtnState = HIGH;
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(BTN_PIN, INPUT_PULLUP);
+  pinMode(LED_PIN, OUTPUT);
+}
+
+void loop() {
+  delay(200);
+
+  bool currentBtnState = digitalRead(BTN_PIN);
+  if (lastBtnState == HIGH && currentBtnState == LOW) {
+    pressCount++;
+    digitalWrite(LED_PIN, !digitalRead(LED_PIN));
+    Serial.print("Polling count: ");
+    Serial.println(pressCount);
+  }
+  lastBtnState = currentBtnState;
+}

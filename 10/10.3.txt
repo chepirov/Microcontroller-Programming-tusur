@@ -1,0 +1,84 @@
+#include <Arduino.h>
+
+const byte segmentPins[7] = {2,3,4,5,6,7,8};
+const byte digitPins[4] = {9,10,11,12};
+
+const byte codes[10] = {
+  0b00111111, 0b00000110, 0b01011011, 0b01001111,
+  0b01100110, 0b01101101, 0b01111101, 0b00000111,
+  0b01111111, 0b01101111
+};
+
+volatile byte displayBuffer[4] = {0,0,0,0};
+volatile byte currentDigit = 0;
+
+void showSegments(byte digit) {
+  byte code = codes[digit];
+
+  for (byte i = 0; i < 7; i++) {
+    digitalWrite(segmentPins[i], bitRead(code, i));
+  }
+}
+
+void refreshDisplay() {
+  for (byte i = 0; i < 4; i++) {
+    digitalWrite(digitPins[i], HIGH);
+  }
+
+  showSegments(displayBuffer[currentDigit]);
+  digitalWrite(digitPins[currentDigit], LOW);
+
+  currentDigit = (currentDigit + 1) % 4;
+}
+
+void setNumber(unsigned int number) {
+  number = constrain(number, 0, 9999);
+
+  byte d[4] = {
+    (byte)(number / 1000),
+    (byte)((number / 100) % 10),
+    (byte)((number / 10) % 10),
+    (byte)(number % 10)
+  };
+
+  bool leading = true;
+
+  for (byte i = 0; i < 3; i++) {
+    if (leading && d[i] == 0) {
+      displayBuffer[i] = 0; 
+    } else {
+      leading = false;
+      displayBuffer[i] = d[i];
+    }
+  }
+
+  displayBuffer[3] = d[3];
+}
+
+void setup() {
+  for (byte p : segmentPins) pinMode(p, OUTPUT);
+  for (byte p : digitPins) pinMode(p, OUTPUT);
+}
+
+void loop() {
+  static unsigned long lastRead = 0;
+  static unsigned long lastRefresh = 0;
+  static unsigned long lastLed = 0;
+
+  unsigned long now = millis();
+
+  if (now - lastRead >= 50) {
+    lastRead = now;
+    setNumber(map(analogRead(A0), 0, 1023, 0, 9999));
+  }
+
+  if (now - lastRefresh >= 2) {
+    lastRefresh = now;
+    refreshDisplay();
+  }
+
+  if (now - lastLed >= 300) {
+    lastLed = now;
+    digitalWrite(13, !digitalRead(13));
+  }
+}

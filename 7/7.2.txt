@@ -1,0 +1,56 @@
+#include <Arduino.h>
+
+unsigned long lastResetNow = 0;
+unsigned long lastFixed = 0;
+unsigned long lastDisturbance = 0;
+unsigned long startTime = 0;
+
+unsigned long countResetNow = 0;
+unsigned long countFixed = 0;
+
+bool finished = false;
+
+void setup() {
+  Serial.begin(115200);
+  startTime = millis();
+  lastResetNow = startTime;
+  lastFixed = startTime;
+}
+
+void loop() {
+  if (finished) return;
+
+  unsigned long now = millis();
+
+  if (now - lastResetNow >= 100) {
+    lastResetNow = now;
+    countResetNow++;
+  }
+
+  if (now - lastFixed >= 100) {
+    lastFixed += 100;
+    countFixed++;
+  }
+
+  if (now - lastDisturbance >= 1000) {
+    lastDisturbance = now;
+    delay(37);
+  }
+
+  if (now - startTime >= 60000) {
+    finished = true;
+
+    Serial.print("millis reset: ");
+    Serial.println(countResetNow);
+
+    Serial.print("fixed schedule: ");
+    Serial.println(countFixed);
+
+    Serial.print("difference: ");
+    Serial.println(
+      (long)countFixed - (long)countResetNow
+    );
+
+    Serial.println("Ideal count: 600");
+  }
+}

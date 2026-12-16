@@ -1,0 +1,103 @@
+#include <Arduino.h>
+
+const uint8_t BTN_RED_PIN = 2; 
+const uint8_t BTN_BLUE_PIN = 3; 
+const uint8_t LED_BLUE_PIN = 9;
+const uint8_t LED_RED_PIN = 8;
+
+volatile bool redTrigger = false;
+volatile bool blueBlinkRequest = false;
+
+enum State { BREATHING, RED_ALERT, BLUE_BLINKING };
+State currentState = BREATHING;
+
+float breathAngle = 0.0;
+uint32_t lastBreathStep = 0;
+
+uint32_t stateTimer = 0;
+uint8_t blinkCounter = 0;
+bool blinkLedState = false;
+
+void isrRed() {
+  static uint32_t last = 0;
+  if (micros() - last > 50000) {
+    redTrigger = true;
+    last = micros();
+  }
+}
+
+void isrBlue() {
+  static uint32_t last = 0;
+  if (micros() - last > 50000) {
+    blueBlinkRequest = true;
+    last = micros();
+  }
+}
+
+void setup() {
+  pinMode(BTN_RED_PIN, INPUT_PULLUP);
+  pinMode(BTN_BLUE_PIN, INPUT_PULLUP);
+  pinMode(LED_BLUE_PIN, OUTPUT);
+  pinMode(LED_RED_PIN, OUTPUT);
+
+  attachInterrupt(digitalPinToInterrupt(BTN_RED_PIN), isrRed, FALLING);
+  attachInterrupt(digitalPinToInterrupt(BTN_BLUE_PIN), isrBlue, FALLING);
+}
+
+void loop() {
+  uint32_t now = millis();
+
+  if (redTrigger) {
+    redTrigger = false;
+    currentState = RED_ALERT;
+    stateTimer = now;
+    digitalWrite(LED_RED_PIN, HIGH);
+  }
+
+  switch (currentState) {
+    case BREATHING:
+      if (now - lastBreathStep >= 20) {
+        lastBreathStep = now;
+        float val = (sin(breathAngle - PI / 2.0) + 1.0) * 127.5;
+        analogWrite(LED_BLUE_PIN, (uint8_t)val);
+        
+        breathAngle += (2.0 * PI) / 200.0;
+        
+        if (breathAngle >= 2.0 * PI) {
+          breathAngle = 0.0;
+          analogWrite(LED_BLUE_PIN, 0);
+          
+          if (blueBlinkRequest) {
+            blueBlinkRequest = false;
+            currentState = BLUE_BLINKING;
+            blinkCounter = 0;
+            stateTimer = now;
+          }
+        }
+      }
+      break;
+
+    case RED_ALERT:
+      if (now - stateTimer >= 2000) {
+        digitalWrite(LED_RED_PIN, LOW);
+        currentState = BREATHING;
+        lastBreathStep = now; 
+      }
+      break;
+
+    case BLUE_BLINKING:
+      if (now - stateTimer >= 200) {
+        stateTimer = now;
+        blinkLedState = !blinkLedState;
+        digitalWrite(LED_BLUE_PIN, blinkLedState);
+        if (!blinkLedState) {
+          blinkCounter++;
+          if (blinkCounter >= 5) {
+            currentState = BREATHING;
+            lastBreathStep = now;
+          }
+        }
+      }
+      break;
+  }
+}

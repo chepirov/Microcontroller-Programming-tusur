@@ -1,0 +1,41 @@
+фильтр
+#include <Arduino.h>
+
+float filtered = 0.0f;
+const float alpha = 0.1f;
+
+void updateLevel() {
+  int raw = analogRead(A0);
+  filtered += alpha * (raw - filtered);
+}
+
+byte getPercent() {
+  return constrain(
+    map((int)filtered, 0, 1023, 0, 100),
+    0, 100
+  );
+}
+
+кол-во
+byte ledBarPattern(byte percent) {
+  byte count = map(percent, 0, 100, 0, 8);
+  byte result = 0;
+
+  for (byte i = 0; i < 8; i++) {
+    bitWrite(result, i, i < count);
+  }
+
+  return result;
+}
+
+высота
+byte ledBarPattern(byte percent) {
+  byte count = map(percent, 0, 100, 0, 8);
+  byte result = 0;
+
+  for (byte i = 0; i < 8; i++) {
+    bitWrite(result, i, i < count);
+  }
+
+  return result;
+}

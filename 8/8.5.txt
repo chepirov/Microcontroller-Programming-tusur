@@ -1,0 +1,87 @@
+#include <Arduino.h>
+
+const uint8_t BTN_PIN = 2;
+const uint32_t DEBOUNCE_US = 30000;
+
+volatile uint32_t pressStartTime = 0;
+volatile uint32_t pulseDuration = 0;
+volatile bool pulseReady = false;
+volatile bool isPressed = false;
+
+String morseBuffer = "";
+uint32_t lastReleaseMillis = 0;
+bool charDecoded = true;
+const char* MORSE_LETTERS[] = {
+  ".-", "-...", "-.-.", "-..", ".", "..-.", "--.", "....", "..", 
+  ".---", "-.-", ".-..", "--", "-.", "---", ".--.", "--.-", ".-.", 
+  "...", "-", "..-", "...-", ".--", "-..-", "-.--", "--.."          
+};
+
+char decodeMorse(const String& seq) {
+  for (int i = 0; i < 26; i++) {
+    if (seq.equals(MORSE_LETTERS[i])) {
+      return (char)('A' + i);
+    }
+  }
+  return '?';
+}
+
+void buttonISR() {
+  static uint32_t lastEdgeTime = 0;
+  uint32_t now = micros();
+  
+  if (now - lastEdgeTime < DEBOUNCE_US) return; 
+  lastEdgeTime = now;
+
+  bool pinState = digitalRead(BTN_PIN);
+  if (pinState == LOW && !isPressed) 
+    pressStartTime = now;
+    isPressed = true;
+  } else if (pinState == HIGH && isPressed) {
+    pulseDuration = now - pressStartTime;
+    pulseReady = true;
+    isPressed = false;
+  }
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(BTN_PIN, INPUT_PULLUP);
+  attachInterrupt(digitalPinToInterrupt(BTN_PIN), buttonISR, CHANGE);
+}
+
+void loop() {
+  if (pulseReady) {
+    noInterrupts();
+    uint32_t durMs = pulseDuration / 1000;
+    pulseReady = false;
+    interrupts();
+
+    lastReleaseMillis = millis();
+    charDecoded = false;
+
+    Serial.print("Duration: ");
+    Serial.print(durMs);
+    Serial.print(" ms -> ");
+
+    if (durMs < 300) {
+      Serial.println("Short (.)");
+      morseBuffer += ".";
+    } else if (durMs <= 1000) {
+      Serial.println("Medium");
+    } else {
+      Serial.println("Long (-)");
+      morseBuffer += "-";
+    }
+  }
+  if (!isPressed && !charDecoded && (millis() - lastReleaseMillis > 1500)) {
+    char letter = decodeMorse(morseBuffer);
+    Serial.print("Morse [");
+    Serial.print(morseBuffer);
+    Serial.print("] => ");
+    Serial.println(letter);
+    
+    morseBuffer = "";
+    charDecoded = true;
+  }
+}

@@ -1,0 +1,60 @@
+#include <Arduino.h>
+
+const uint8_t SENSOR_PIN = 2;
+const uint8_t LED_R = 9;
+const uint8_t LED_G = 10;
+const uint8_t LED_B = 11;
+const uint8_t STATUS_LED = 13;
+
+volatile uint16_t pulseCount = 0;
+uint32_t lastSecondTimer = 0;
+uint32_t lastBlinkTimer = 0;
+
+void sensorISR() {
+  pulseCount++;
+}
+
+void setRGB(bool r, bool g, bool b) {
+  digitalWrite(LED_R, r);
+  digitalWrite(LED_G, g);
+  digitalWrite(LED_B, b);
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(SENSOR_PIN, INPUT_PULLUP);
+  pinMode(LED_R, OUTPUT);
+  pinMode(LED_G, OUTPUT);
+  pinMode(LED_B, OUTPUT);
+  pinMode(STATUS_LED, OUTPUT);
+
+  attachInterrupt(digitalPinToInterrupt(SENSOR_PIN), sensorISR, CHANGE);
+}
+
+void loop() {
+  uint32_t now = millis();
+  if (now - lastBlinkTimer >= 125) {
+    lastBlinkTimer = now;
+    digitalWrite(STATUS_LED, !digitalRead(STATUS_LED));
+  }
+
+  if (now - lastSecondTimer >= 1000) {
+    lastSecondTimer = now;
+
+    noInterrupts();
+    uint16_t currentPulses = pulseCount;
+    pulseCount = 0;
+    interrupts();
+
+    Serial.print("Events/sec: ");
+    Serial.println(currentPulses);
+
+    if (currentPulses < 2) {
+      setRGB(0, 1, 0);
+    } else if (currentPulses <= 20) {
+      setRGB(1, 1, 0); 
+    } else {
+      setRGB(1, 0, 0);
+    }
+  }
+}

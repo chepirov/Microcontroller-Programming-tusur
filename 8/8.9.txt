@@ -1,0 +1,80 @@
+#include <Arduino.h>
+
+const uint8_t TRIG_PIN = 4;
+const uint8_t ECHO_PIN = 2;
+const uint8_t LED_PIN = 13;
+
+volatile uint32_t echoStart = 0;
+volatile uint32_t echoDuration = 0;
+volatile bool measurementDone = false;
+
+uint32_t pingTimer = 0;
+uint32_t blinkTimer = 0;
+bool waitingForEcho = false;
+float distBuffer[3] = {0, 0, 0};
+uint8_t bufIndex = 0;
+
+void echoISR() {
+  if (digitalRead(ECHO_PIN) == HIGH) {
+    echoStart = micros();
+  } else {
+    echoDuration = micros() - echoStart;
+    measurementDone = true;
+  }
+}
+
+float getMedian(float a, float b, float c) {
+  if ((a <= b && b <= c) || (c <= b && b <= a)) return b;
+  if ((b <= a && a <= c) || (c <= a && a <= b)) return a;
+  return c;
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(TRIG_PIN, OUTPUT);
+  pinMode(ECHO_PIN, INPUT);
+  pinMode(LED_PIN, OUTPUT);
+
+  attachInterrupt(digitalPinToInterrupt(ECHO_PIN), echoISR, CHANGE);
+}
+
+void loop() {
+  uint32_t now = millis();
+
+  if (now - blinkTimer >= 100) {
+    blinkTimer = now;
+    digitalWrite(LED_PIN, !digitalRead(LED_PIN));
+  }
+
+  if (!waitingForEcho && (now - pingTimer >= 60)) {
+    pingTimer = now;
+    measurementDone = false;
+    waitingForEcho = true;
+
+    digitalWrite(TRIG_PIN, LOW);
+    delayMicroseconds(2);
+    digitalWrite(TRIG_PIN, HIGH);
+    delayMicroseconds(10);
+    digitalWrite(TRIG_PIN, LOW);
+  }
+
+  if (waitingForEcho && measurementDone) {
+    noInterrupts();
+    uint32_t dur = echoDuration;
+    interrupts();
+
+    waitingForEcho = false;
+    float distanceCm = dur * 0.0343 / 2.0;
+
+    distBuffer[bufIndex] = distanceCm;
+    bufIndex = (bufIndex + 1) % 3;
+
+    float filteredDist = getMedian(distBuffer[0], distBuffer[1], distBuffer[2]);
+    Serial.print("Distance (cm): ");
+    Serial.println(filteredDist);
+  }
+  if (waitingForEcho && (now - pingTimer > 30)) {
+    waitingForEcho = false;
+    Serial.println("Error: Timeout (Out of range)");
+  }
+}

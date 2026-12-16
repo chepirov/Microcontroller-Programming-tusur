@@ -1,0 +1,135 @@
+#include <Arduino.h>
+
+struct Task {
+  void (*handler)();
+  unsigned long period;
+  unsigned long lastRun;
+  bool enabled;
+  bool oneShot;
+  bool completed;
+  unsigned long runs;
+  unsigned long maxDurationUs;
+};
+
+void taskLedA() {
+  digitalWrite(5, !digitalRead(5));
+}
+
+void taskLedB() {
+  digitalWrite(6, !digitalRead(6));
+}
+
+void taskSensor() {
+  Serial.print("ADC=");
+  Serial.println(analogRead(A0));
+}
+
+void taskLedC() {
+  digitalWrite(7, !digitalRead(7));
+}
+
+void taskOneShot() {
+  Serial.println("One-shot task executed");
+}
+
+Task tasks[] = {
+  {taskLedA, 200, 0, true, false, false, 0, 0},
+  {taskLedB, 750, 0, true, false, false, 0, 0},
+  {taskSensor, 1000, 0, true, false, false, 0, 0},
+  {taskLedC, 1300, 0, true, false, false, 0, 0},
+  {taskOneShot, 5000, 0, true, true, false, 0, 0}
+};
+
+constexpr byte TASK_COUNT = sizeof(tasks) / sizeof(tasks[0]);
+
+void setTaskEnabled(byte index, bool enabled) {
+  if (index >= TASK_COUNT) return;
+
+  tasks[index].enabled = enabled;
+
+  if (enabled && tasks[index].oneShot) {
+    tasks[index].completed = false;
+    tasks[index].lastRun = millis();
+  }
+}
+
+void runScheduler() {
+  unsigned long now = millis();
+
+  for (byte i = 0; i < TASK_COUNT; i++) {
+    Task &task = tasks[i];
+
+    if (!task.enabled || task.completed) continue;
+    if (now - task.lastRun < task.period) continue;
+
+    task.lastRun += task.period;
+
+    unsigned long started = micros();
+    task.handler();
+    unsigned long duration = micros() - started;
+
+    task.runs++;
+
+    if (duration > task.maxDurationUs) {
+      task.maxDurationUs = duration;
+    }
+
+    if (task.oneShot) {
+      task.completed = true;
+      task.enabled = false;
+    }
+  }
+}
+
+void updateButton() {
+  static bool last = HIGH;
+  static unsigned long changedAt = 0;
+
+  bool current = digitalRead(2);
+
+  if (current != last && millis() - changedAt >= 30) {
+    changedAt = millis();
+    last = current;
+
+    if (current == LOW) {
+      static bool enabled = true;
+      enabled = !enabled;
+      setTaskEnabled(2, enabled);
+    }
+  }
+}
+
+void printStatistics() {
+  static unsigned long last = 0;
+
+  if (millis() - last < 10000) return;
+  last = millis();
+
+  for (byte i = 0; i < TASK_COUNT; i++) {
+    Serial.print("Task ");
+    Serial.print(i);
+    Serial.print(" runs=");
+    Serial.print(tasks[i].runs);
+    Serial.print(" max_us=");
+    Serial.println(tasks[i].maxDurationUs);
+  }
+}
+
+void setup() {
+  pinMode(2, INPUT_PULLUP);
+  pinMode(5, OUTPUT);
+  pinMode(6, OUTPUT);
+  pinMode(7, OUTPUT);
+  Serial.begin(115200);
+
+  unsigned long now = millis();
+  for (byte i = 0; i < TASK_COUNT; i++) {
+    tasks[i].lastRun = now;
+  }
+}
+
+void loop() {
+  updateButton();
+  runScheduler();
+  printStatistics();
+}

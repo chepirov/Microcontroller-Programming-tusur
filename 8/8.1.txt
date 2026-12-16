@@ -1,0 +1,31 @@
+#include <Arduino.h>
+
+const uint8_t BTN_PIN = 2;
+const uint8_t LED_PIN = 13;
+const uint32_t DEBOUNCE_US = 50000; // 50 мс в микросекундах
+
+volatile bool flagChanged = false;
+bool ledState = false;
+volatile uint32_t lastInterruptTime = 0;
+
+void buttonISR() {
+  uint32_t now = micros();
+  if (now - lastInterruptTime > DEBOUNCE_US) {
+    flagChanged = true;
+    lastInterruptTime = now;
+  }
+}
+
+void setup() {
+  pinMode(BTN_PIN, INPUT_PULLUP);
+  pinMode(LED_PIN, OUTPUT);
+  attachInterrupt(digitalPinToInterrupt(BTN_PIN), buttonISR, FALLING);
+}
+
+void loop() {
+  if (flagChanged) {
+    flagChanged = false;
+    ledState = !ledState;
+    digitalWrite(LED_PIN, ledState);
+  }
+}

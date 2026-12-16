@@ -1,0 +1,33 @@
+#include <avr/interrupt.h>
+
+volatile bool oneSecondFlag = false;
+volatile bool countdownActive = false;
+volatile byte remainingSeconds = 0;
+volatile bool alarmFlag = false;
+
+ISR(TIMER1_COMPA_vect) {
+  if (!countdownActive) return;
+
+  if (remainingSeconds > 0) {
+    remainingSeconds--;
+  }
+
+  if (remainingSeconds == 0) {
+    countdownActive = false;
+    alarmFlag = true;
+  }
+}
+
+void setupTimer1OneSecond() {
+  cli();
+
+  TCCR1A = 0;
+  TCCR1B = 0;
+  TCNT1 = 0;
+  OCR1A = 15624;
+
+  TCCR1B = _BV(WGM12) | _BV(CS12) | _BV(CS10);
+  TIMSK1 = _BV(OCIE1A);
+
+  sei();
+}

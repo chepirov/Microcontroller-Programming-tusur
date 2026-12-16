@@ -1,0 +1,150 @@
+#include <Arduino.h>
+
+enum TrafficState {
+  CAR_GREEN,
+  CAR_YELLOW,
+  PED_GREEN,
+  PED_BLINK
+};
+
+TrafficState state = CAR_GREEN;
+
+bool pedestrianRequest = false;
+
+unsigned long stateStarted = 0;
+unsigned long heartbeatAt = 0;
+unsigned long debounceAt = 0;
+
+bool buttonRaw = HIGH;
+bool buttonStable = HIGH;
+bool heartbeatState = false;
+
+byte blinkTransitions = 0;
+
+const byte CAR_R = 8;
+const byte CAR_Y = 9;
+const byte CAR_G = 10;
+const byte PED_R = 11;
+const byte PED_G = 12;
+const byte HEARTBEAT = 13;
+const byte BUTTON = 2;
+
+const char *stateName(TrafficState s) {
+  switch (s) {
+    case CAR_GREEN: return "CAR_GREEN";
+    case CAR_YELLOW: return "CAR_YELLOW";
+    case PED_GREEN: return "PED_GREEN";
+    case PED_BLINK: return "PED_BLINK";
+  }
+  return "UNKNOWN";
+}
+
+void setOutputs() {
+  digitalWrite(CAR_R, state != CAR_GREEN && state != CAR_YELLOW);
+  digitalWrite(CAR_Y, state == CAR_YELLOW);
+  digitalWrite(CAR_G, state == CAR_GREEN);
+
+  digitalWrite(PED_R, state != PED_GREEN && state != PED_BLINK);
+  digitalWrite(PED_G, state == PED_GREEN || state == PED_BLINK);
+}
+
+void changeState(TrafficState next) {
+  if (next == state) return;
+
+  Serial.print("t=");
+  Serial.print(millis());
+  Serial.print(" ");
+  Serial.print(stateName(state));
+  Serial.print(" -> ");
+  Serial.println(stateName(next));
+
+  state = next;
+  stateStarted = millis();
+  blinkTransitions = 0;
+  setOutputs();
+}
+
+void updateButton() {
+  unsigned long now = millis();
+  bool raw = digitalRead(BUTTON);
+
+  if (raw != buttonRaw) {
+    buttonRaw = raw;
+    debounceAt = now;
+  }
+
+  if (now - debounceAt >= 30 && raw != buttonStable) {
+    buttonStable = raw;
+
+    if (buttonStable == LOW) {
+      pedestrianRequest = true;
+    }
+  }
+}
+
+void updateHeartbeat() {
+  if (millis() - heartbeatAt >= 250) {
+    heartbeatAt = millis();
+    heartbeatState = !heartbeatState;
+    digitalWrite(HEARTBEAT, heartbeatState);
+  }
+}
+
+void updateTraffic() {
+  unsigned long now = millis();
+
+  switch (state) {
+    case CAR_GREEN:
+      if (pedestrianRequest) {
+        changeState(CAR_YELLOW);
+      }
+      break;
+
+    case CAR_YELLOW:
+      if (now - stateStarted >= 1000) {
+        changeState(PED_GREEN);
+      }
+      break;
+
+    case PED_GREEN:
+      if (now - stateStarted >= 5000) {
+        changeState(PED_BLINK);
+      }
+      break;
+
+    case PED_BLINK:
+      if (now - stateStarted >= 500) {
+        stateStarted = now;
+        digitalWrite(PED_G, !digitalRead(PED_G));
+        blinkTransitions++;
+
+        if (blinkTransitions >= 6) {
+          pedestrianRequest = false;
+          changeState(CAR_GREEN);
+        }
+      }
+      break;
+  }
+}
+
+void setup() {
+  Serial.begin(115200);
+
+  for (byte pin : {
+    CAR_R, CAR_Y, CAR_G,
+    PED_R, PED_G, HEARTBEAT
+  }) {
+    pinMode(pin, OUTPUT);
+  }
+
+  pinMode(BUTTON, INPUT_PULLUP);
+
+  setOutputs();
+  Serial.println("Initial state: CAR_GREEN");
+}
+
+void loop() {
+  updateButton();
+  updateHeartbeat();
+  updateTraffic();
+}

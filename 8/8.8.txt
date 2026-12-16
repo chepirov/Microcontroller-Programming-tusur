@@ -1,0 +1,45 @@
+#include <Arduino.h>
+
+const uint8_t PIN_CLK = 2;
+const uint8_t PIN_DT = 3;
+
+volatile int32_t rawSteps = 0;
+volatile uint8_t oldState = 0;
+const int8_t ENC_TABLE[16] = {
+   0, -1,  1,  0,
+   1,  0,  0, -1,
+  -1,  0,  0,  1,
+   0,  1, -1,  0
+};
+
+void encoderISR() {
+  uint8_t newState = (PIND >> 2) & 0x03;
+  uint8_t index = (oldState << 2) | newState;
+  rawSteps += ENC_TABLE[index];
+  oldState = newState;
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(PIN_CLK, INPUT_PULLUP);
+  pinMode(PIN_DT, INPUT_PULLUP);
+
+  oldState = (PIND >> 2) & 0x03;
+  attachInterrupt(digitalPinToInterrupt(PIN_CLK), encoderISR, CHANGE);
+  attachInterrupt(digitalPinToInterrupt(PIN_DT), encoderISR, CHANGE);
+}
+
+void loop() {
+  static int32_t lastDetents = 0;
+  noInterrupts();
+  int32_t currentRaw = rawSteps;
+  interrupts();
+
+  int32_t detents = currentRaw / 4;
+
+  if (detents != lastDetents) {
+    lastDetents = detents;
+    Serial.print("Detents: ");
+    Serial.println(detents);
+  }
+}

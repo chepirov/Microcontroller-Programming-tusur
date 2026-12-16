@@ -1,0 +1,131 @@
+#include <Arduino.h>
+
+enum State {
+  STOPPED,
+  RUNNING,
+  PAUSED
+};
+
+State state = STOPPED;
+
+const byte BUTTON = 2;
+const byte LED = 13;
+
+bool stableButton = HIGH;
+bool rawButton = HIGH;
+
+unsigned long debounceAt = 0;
+unsigned long pressAt = 0;
+unsigned long startedAt = 0;
+unsigned long elapsedBeforePause = 0;
+
+bool longPressHandled = false;
+
+unsigned long lastPrint = 0;
+unsigned long lastLedBlink = 0;
+bool ledState = false;
+
+void handleShortPress() {
+  if (state == STOPPED) {
+    startedAt = millis();
+    state = RUNNING;
+  } else if (state == RUNNING) {
+    elapsedBeforePause += millis() - startedAt;
+    state = PAUSED;
+  } else {
+    startedAt = millis();
+    state = RUNNING;
+  }
+}
+
+void handleLongPress() {
+  state = STOPPED;
+  elapsedBeforePause = 0;
+  ledState = false;
+  digitalWrite(LED, LOW);
+}
+
+void updateButton() {
+  unsigned long now = millis();
+  bool raw = digitalRead(BUTTON);
+
+  if (raw != rawButton) {
+    rawButton = raw;
+    debounceAt = now;
+  }
+
+  if (now - debounceAt >= 30 && raw != stableButton) {
+    stableButton = raw;
+
+    if (stableButton == LOW) {
+      pressAt = now;
+      longPressHandled = false;
+    } else {
+      if (!longPressHandled) {
+        handleShortPress();
+      }
+    }
+  }
+
+  if (stableButton == LOW &&
+      !longPressHandled &&
+      now - pressAt > 1000) {
+    longPressHandled = true;
+    handleLongPress();
+  }
+}
+
+unsigned long stopwatchValue() {
+  if (state == RUNNING) {
+    return elapsedBeforePause + millis() - startedAt;
+  }
+  return elapsedBeforePause;
+}
+
+void updateDisplay() {
+  unsigned long now = millis();
+
+  if (now - lastPrint < 100) return;
+  lastPrint = now;
+
+  unsigned long value = stopwatchValue();
+
+  unsigned long minutes = value / 60000;
+  unsigned long seconds = (value / 1000) % 60;
+  unsigned long ms = value % 1000;
+
+  char text[20];
+  snprintf(
+    text, sizeof(text),
+    "%02lu:%02lu.%03lu",
+    minutes, seconds, ms
+  );
+
+  Serial.println(text);
+}
+
+void updateLed() {
+  unsigned long now = millis();
+
+  if (state == STOPPED) {
+    digitalWrite(LED, LOW);
+  } else if (state == RUNNING) {
+    digitalWrite(LED, HIGH);
+  } else if (now - lastLedBlink >= 250) {
+    lastLedBlink = now;
+    ledState = !ledState;
+    digitalWrite(LED, ledState);
+  }
+}
+
+void setup() {
+  pinMode(BUTTON, INPUT_PULLUP);
+  pinMode(LED, OUTPUT);
+  Serial.begin(115200);
+}
+
+void loop() {
+  updateButton();
+  updateDisplay();
+  updateLed();
+}

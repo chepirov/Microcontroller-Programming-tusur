@@ -1,0 +1,85 @@
+#include <Arduino.h>
+
+const byte DATA_PIN = 11;
+const byte CLOCK_PIN = 12;
+const byte LATCH_PIN = 8;
+const byte BUTTON = 2;
+
+byte effect = 0;
+byte position = 0;
+byte fillLevel = 0;
+
+bool filling = true;
+bool previousButton = HIGH;
+
+unsigned long lastFrame = 0;
+unsigned long debounceAt = 0;
+
+const byte waveFrames[] = {
+  0b00011000,
+  0b00100100,
+  0b01000010,
+  0b10000001,
+  0b01000010,
+  0b00100100
+};
+
+void writeRegister(uint8_t value) {
+  digitalWrite(LATCH_PIN, LOW);
+  shiftOut(DATA_PIN, CLOCK_PIN, MSBFIRST, value);
+  digitalWrite(LATCH_PIN, HIGH);
+}
+
+void setup() {
+  pinMode(DATA_PIN, OUTPUT);
+  pinMode(CLOCK_PIN, OUTPUT);
+  pinMode(LATCH_PIN, OUTPUT);
+  pinMode(BUTTON, INPUT_PULLUP);
+}
+
+void loop() {
+  unsigned long now = millis();
+  bool button = digitalRead(BUTTON);
+
+  if (button != previousButton && now - debounceAt >= 30) {
+    debounceAt = now;
+    previousButton = button;
+
+    if (button == LOW) {
+      effect = (effect + 1) % 3;
+      position = 0;
+    }
+  }
+
+  if (now - lastFrame < 120) return;
+  lastFrame = now;
+
+  byte pattern = 0;
+
+  if (effect == 0) {
+    pattern = 1 << position;
+    position = (position + 1) % 8;
+  } else if (effect == 1) {
+    pattern = waveFrames[position % 6];
+    position++;
+  } else {
+    for (byte i = 0; i < 8; i++) {
+      bool on = filling ? i < fillLevel : i >= fillLevel;
+      bitWrite(pattern, i, on);
+    }
+
+    if (filling) {
+      if (++fillLevel >= 8) {
+        filling = false;
+      }
+    } else {
+      if (fillLevel == 0) {
+        filling = true;
+      } else {
+        fillLevel--;
+      }
+    }
+  }
+
+  writeRegister(pattern);
+}

@@ -1,0 +1,36 @@
+#include <Arduino.h>
+#include <avr/wdt.h>
+#include <EEPROM.h>
+
+const byte BUTTON = 2;
+const int EEPROM_ADDR = 0;
+
+void setup() {
+  MCUSR = 0;
+  wdt_disable();
+
+  pinMode(BUTTON, INPUT_PULLUP);
+  Serial.begin(9600);
+
+  byte boots = EEPROM.read(EEPROM_ADDR);
+  boots++;
+
+  EEPROM.update(EEPROM_ADDR, boots);
+
+  Serial.print("Boot number: ");
+  Serial.println(boots);
+
+  wdt_enable(WDTO_2S);
+}
+
+void loop() {
+  wdt_reset();
+
+  if (digitalRead(BUTTON) == LOW) {
+    Serial.println("Simulated hang");
+    Serial.flush();
+
+    while (true) {
+    }
+  }
+}

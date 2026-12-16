@@ -1,0 +1,36 @@
+#include <Arduino.h>
+
+const byte TACH_PIN = 5;
+const unsigned int PPR = 1;
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(TACH_PIN, INPUT);
+
+  TCCR1A = 0;
+  TCCR1B = 0;
+  TCNT1 = 0;
+
+  TCCR1B = _BV(CS12) | _BV(CS11) | _BV(CS10);
+}
+
+void loop() {
+  static unsigned long last = 0;
+
+  if (millis() - last >= 1000) {
+    last += 1000;
+
+    noInterrupts();
+    unsigned int pulses = TCNT1;
+    TCNT1 = 0;
+    interrupts();
+
+    unsigned long rpm =
+      (60UL * pulses) / PPR;
+
+    Serial.print("Pulses/s=");
+    Serial.print(pulses);
+    Serial.print(" RPM=");
+    Serial.println(rpm);
+  }
+}

@@ -1,0 +1,47 @@
+#include <Arduino.h>
+
+const uint8_t BTN_PIN = 2;
+const uint8_t LED_PIN = 13;
+
+volatile uint16_t pressCount = 0;
+volatile uint32_t isrTime = 0;
+volatile bool eventFlag = false;
+
+void buttonISR() {
+  static uint32_t lastTime = 0;
+  uint32_t now = micros();
+  if (now - lastTime > 50000) {
+    pressCount++;
+    isrTime = now;
+    eventFlag = true;
+    lastTime = now;
+  }
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(BTN_PIN, INPUT_PULLUP);
+  pinMode(LED_PIN, OUTPUT);
+  attachInterrupt(digitalPinToInterrupt(BTN_PIN), buttonISR, FALLING);
+}
+
+void loop() {
+  delay(200);
+
+  if (eventFlag) {
+    noInterrupts();
+    uint16_t countCopy = pressCount;
+    uint32_t tStart = isrTime;
+    eventFlag = false;
+    interrupts();
+
+    digitalWrite(LED_PIN, !digitalRead(LED_PIN));
+    uint32_t reactionTime = micros() - tStart;
+
+    Serial.print("ISR count: ");
+    Serial.print(countCopy);
+    Serial.print(" | Reaction delay in loop (us): ");
+    Serial.println(reactionTime);
+  }
+}
+ 

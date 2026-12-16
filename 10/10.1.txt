@@ -1,0 +1,75 @@
+#include <Arduino.h>
+#include <avr/pgmspace.h>
+
+const byte segmentPins[7] = {2, 3, 4, 5, 6, 7, 8};
+const byte BUTTON = 10;
+
+const byte digitCodes[16] PROGMEM = {
+  0b00111111, 
+  0b00000110, 
+  0b01011011, 
+  0b01001111, 
+  0b01100110, 
+  0b01101101, 
+  0b01111101, 
+  0b00000111, 
+  0b01111111, 
+  0b01101111, 
+  0b01110111, 
+  0b01111100, 
+  0b00111001, 
+  0b01011110, 
+  0b01111001, 
+  0b01110001  
+};
+
+byte number = 0;
+int direction = 1;
+bool hexMode = false;
+
+unsigned long lastStep = 0;
+unsigned long debounceAt = 0;
+bool previousButton = HIGH;
+
+void showDigit(byte value) {
+  byte code = pgm_read_byte(&digitCodes[value & 0x0F]);
+
+  for (byte i = 0; i < 7; i++) {
+    digitalWrite(segmentPins[i], bitRead(code, i));
+  }
+}
+
+void setup() {
+  for (byte pin : segmentPins) pinMode(pin, OUTPUT);
+
+  pinMode(BUTTON, INPUT_PULLUP);
+  showDigit(number);
+}
+
+void loop() {
+  unsigned long now = millis();
+  bool button = digitalRead(BUTTON);
+
+  if (button != previousButton && now - debounceAt >= 30) {
+    debounceAt = now;
+    previousButton = button;
+
+    if (button == LOW) {
+      direction = -direction;
+    }
+  }
+
+  if (now - lastStep >= 500) {
+    lastStep = now;
+
+    byte maxValue = hexMode ? 15 : 9;
+
+    if (direction > 0) {
+      number = (number >= maxValue) ? 0 : number + 1;
+    } else {
+      number = (number == 0) ? maxValue : number - 1;
+    }
+
+    showDigit(number);
+  }
+}

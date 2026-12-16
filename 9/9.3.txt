@@ -1,0 +1,58 @@
+#include <Arduino.h>
+#include <avr/interrupt.h>
+#include <util/atomic.h>
+
+volatile unsigned long customMillis = 0;
+
+ISR(TIMER1_COMPA_vect) {
+  customMillis++;
+}
+
+unsigned long getCustomMillis() {
+  unsigned long copy;
+
+  ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
+    copy = customMillis;
+  }
+
+  return copy;
+}
+
+void setup() {
+  Serial.begin(115200);
+
+  cli();
+
+  TCCR1A = 0;
+  TCCR1B = 0;
+  TCNT1 = 0;
+  OCR1A = 249;
+
+  TCCR1B = _BV(WGM12) | _BV(CS11) | _BV(CS10);
+  TIMSK1 = _BV(OCIE1A);
+
+  sei();
+}
+
+void loop() {
+  static unsigned long lastPrint = 0;
+
+  unsigned long now = getCustomMillis();
+
+  if (now - lastPrint >= 100) {
+    lastPrint = now;
+
+    unsigned long minutes = now / 60000;
+    unsigned long seconds = (now / 1000) % 60;
+    unsigned long ms = now % 1000;
+
+    char buffer[20];
+    snprintf(
+      buffer, sizeof(buffer),
+      "%02lu:%02lu.%03lu",
+      minutes, seconds, ms
+    );
+
+    Serial.println(buffer);
+  }
+}

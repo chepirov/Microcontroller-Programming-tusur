@@ -1,0 +1,38 @@
+#include <Arduino.h>
+#include <avr/sleep.h>
+#include <avr/power.h>
+
+const uint8_t WAKE_PIN = 2;
+const uint8_t LED_PIN = 13;
+
+void wakeISR() {
+  detachInterrupt(digitalPinToInterrupt(WAKE_PIN));
+}
+
+void goToSleep() {
+  Serial.println("Going to sleep...");
+  Serial.flush();
+
+  ADCSRA &= ~(1 << ADEN);
+  set_sleep_mode(SLEEP_MODE_PWR_DOWN);
+  sleep_enable();
+  attachInterrupt(digitalPinToInterrupt(WAKE_PIN), wakeISR, LOW);
+  
+  sleep_cpu();
+  sleep_disable();
+  ADCSRA |= (1 << ADEN); 
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(WAKE_PIN, INPUT_PULLUP);
+  pinMode(LED_PIN, OUTPUT);
+}
+
+void loop() {
+  goToSleep();
+  Serial.println("Woke up!");
+  digitalWrite(LED_PIN, HIGH);
+  delay(5000);
+  digitalWrite(LED_PIN, LOW);
+}
